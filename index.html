@@ -33,6 +33,8 @@ small{color:#666}
 .status{font-size:13px;color:#eafff2}
 @media(max-width:600px){.card{padding:15px}.topline{align-items:flex-start}header img{width:90px;height:90px}}
 </style>
+<link rel="manifest" href="./manifest.json">
+<link rel="apple-touch-icon" href="./icon-192.png">
 </head>
 <body>
 <header>
@@ -303,6 +305,11 @@ window.downloadExcel = function(){
 };
 
 $("password").addEventListener("keydown",e=>{if(e.key==="Enter")window.loginUser();});
+</script>
+<script>
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js").catch(console.error));
+}
 </script>
 </body>
 </html>
