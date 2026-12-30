@@ -32,13 +32,12 @@ small{color:#666}
 .topline{display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:space-between}
 .status{font-size:13px;color:#eafff2}
 @media(max-width:600px){.card{padding:15px}.topline{align-items:flex-start}header img{width:90px;height:90px}}
-.stats-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:16px}
+.stats-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:16px}
 .stat{background:#f1f7f4;border:1px solid #d7e9df;border-radius:10px;padding:12px;min-width:0}
 .stat-label{font-size:12px;line-height:1.4;font-weight:600;color:#395b4e}
 .stat-number{font-size:30px;font-weight:bold;color:#075c42;margin-top:4px;font-variant-numeric:tabular-nums}
 .stat.pending .stat-number{color:#9a5900}
-.stats-note{font-size:12px;color:#666;margin-top:8px;min-height:16px}
-@media(max-width:700px){.stats-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){.stats-grid{gap:6px}.stat{padding:8px}.stat-number{font-size:26px}.stat-label{font-size:11px}}
 </style>
 <link rel="manifest" href="./manifest.json">
 <link rel="apple-touch-icon" href="./icon-192.png">
@@ -72,12 +71,10 @@ small{color:#666}
     </div>
    </div>
    <div class="stats-grid" aria-label="Dashboard totals" aria-live="polite">
-    <div class="stat"><div class="stat-label">Approved staff</div><div class="stat-number" id="staffCount">—</div></div>
     <div class="stat"><div class="stat-label">Total customers</div><div class="stat-number" id="customerCount">—</div></div>
     <div class="stat"><div class="stat-label">Completed policies</div><div class="stat-number" id="completedCount">—</div></div>
     <div class="stat pending"><div class="stat-label">Pending policies</div><div class="stat-number" id="pendingCount">—</div></div>
    </div>
-   <div class="stats-note" id="staffCountNote" role="status"></div>
    <div id="appMessage" aria-live="polite"></div>
   </div>
 
@@ -100,7 +97,7 @@ small{color:#666}
     <h3>Vehicle Details</h3>
     <label>Vehicle Make</label><input id="make" placeholder="Ex: Toyota">
     <label>Vehicle Model</label><input id="model" placeholder="Ex: Aqua">
-    <label>Vehicle Number</label><input id="vehicleNo" placeholder="Ex: WP CAA-1234">
+    <label>Vehicle Number</label><input id="vehicleNo" autocapitalize="characters" spellcheck="false" style="text-transform:uppercase" placeholder="Ex: WP CAA-1234">
    </div>
    <div id="medicalFields" class="hidden">
     <h3>Medical Details</h3>
@@ -117,7 +114,7 @@ small{color:#666}
     <label>Shop Name</label><input id="shopName" placeholder="Shop Name">
     <label>Shop Address</label><input id="shopAddress" placeholder="Shop Address">
    </div>
-   <label>Sum Insured / Value (LKR)</label><input id="value" type="number" min="0" placeholder="Enter value">
+   <label>Sum Insured / Value (LKR)</label><input id="value" type="text" inputmode="decimal" autocomplete="off" placeholder="Ex: 1,250,000">
    <label>Lease Type</label>
    <select id="leaseType"><option value="">Select Lease Type</option><option>Leasing</option><option>Bank</option><option>Cash</option><option>Other</option></select>
    <button onclick="savePolicy()">Save Details</button><button class="secondary" onclick="cancelPolicy()">Back</button>
@@ -137,7 +134,7 @@ small{color:#666}
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
 import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
-import { getFirestore, collection, addDoc, updateDoc, deleteDoc, doc, onSnapshot, query, where, orderBy, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+import { getFirestore, collection, addDoc, updateDoc, deleteDoc, doc, onSnapshot, query, orderBy, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 
 const firebaseConfig = {
  apiKey: "AIzaSyD6qKWduXlz8KEu7zlcsqqL_PIulOxwjg4",
@@ -157,7 +154,6 @@ let currentUser = "";
 let selectedId = null;
 let data = [];
 let unsubscribeRecords = null;
-let unsubscribeStaff = null;
 
 const $ = id => document.getElementById(id);
 
@@ -196,11 +192,9 @@ onAuthStateChanged(auth, user => {
   $("main").classList.remove("hidden");
   $("connectionStatus").textContent = "Signed in • Shared Firebase database";
   startRecordsListener();
-  startStaffListener();
  } else {
   currentUser = "";
   if(unsubscribeRecords){ unsubscribeRecords(); unsubscribeRecords = null; }
-  if(unsubscribeStaff){ unsubscribeStaff(); unsubscribeStaff = null; }
   data = [];
   resetCounts();
   $("records").innerHTML = "";
@@ -211,32 +205,13 @@ onAuthStateChanged(auth, user => {
 });
 
 function resetCounts(){
- ["staffCount","customerCount","completedCount","pendingCount"].forEach(id=>$(id).textContent="—");
- $("staffCountNote").textContent="";
+ ["customerCount","completedCount","pendingCount"].forEach(id=>$(id).textContent="—");
 }
 function updateCustomerCounts(records){
  const completed=records.filter(record=>record.status==="Completed").length;
  $("customerCount").textContent=records.length;
  $("completedCount").textContent=completed;
  $("pendingCount").textContent=records.length-completed;
-}
-function startStaffListener(){
- if(unsubscribeStaff) unsubscribeStaff();
- $("staffCount").textContent="—";
- $("staffCountNote").textContent="Loading approved staff count…";
- const activeStaff=query(collection(db,"staff"),where("active","==",true));
- unsubscribeStaff=onSnapshot(activeStaff,{includeMetadataChanges:true},snapshot=>{
-  if(snapshot.metadata.fromCache){
-   $("staffCountNote").textContent="Staff count awaiting server connection.";
-   return;
-  }
-  $("staffCount").textContent=snapshot.size;
-  $("staffCountNote").textContent="";
- },error=>{
-  $("staffCount").textContent="—";
-  $("staffCountNote").textContent="Staff count unavailable. Ask the administrator to check Firestore rules.";
-  console.error("Staff count:",error.code);
- });
 }
 function startRecordsListener(){
  if(unsubscribeRecords) unsubscribeRecords();
@@ -283,12 +258,51 @@ window.showPolicyFields = function(){
  if(fields[type]) $(fields[type]).classList.remove("hidden");
 };
 
+function formatPrice(value){
+ const raw=String(value??"").trim().replace(/,/g,"");
+ if(raw==="") return "";
+ if(!/^\d*(?:\.\d*)?$/.test(raw)) return String(value);
+ const [integer,fraction]=raw.split(".");
+ const grouped=integer.replace(/\B(?=(\d{3})+(?!\d))/g,",");
+ return fraction===undefined?grouped:grouped+"."+fraction;
+}
+function handlePriceInput(field){
+ const original=field.value;
+ const caret=field.selectionStart??original.length;
+ const sanitize=text=>{
+  let dot=false;
+  return Array.from(text).filter(char=>{
+   if(/\d/.test(char)) return true;
+   if(char==="."&&!dot){dot=true;return true;}
+   return false;
+  }).join("");
+ };
+ const raw=sanitize(original);
+ const usefulBefore=sanitize(original.slice(0,caret)).length;
+ const formatted=formatPrice(raw);
+ field.value=formatted;
+ let position=0,seen=0;
+ while(position<formatted.length&&seen<usefulBefore){
+  if(formatted[position]!==",") seen++;
+  position++;
+ }
+ field.setSelectionRange(position,position);
+}
+function uppercaseVehicle(field){
+ const start=field.selectionStart,end=field.selectionEnd;
+ field.value=field.value.toUpperCase();
+ if(start!==null&&end!==null) field.setSelectionRange(start,end);
+}
+$("vehicleNo").addEventListener("input",e=>uppercaseVehicle(e.target));
+$("value").addEventListener("input",e=>handlePriceInput(e.target));
+
 window.savePolicy = async function(){
- const type=$("policyType").value, value=$("value").value, lease=$("leaseType").value;
+ const type=$("policyType").value, value=$("value").value.replace(/,/g,""), lease=$("leaseType").value;
  if(!type || value==="" || !lease){ alert("Complete all required details"); return; }
+ if(!/^(?:\d+(?:\.\d*)?|\.\d+)$/.test(value) || !Number.isFinite(Number(value))){alert("Enter a valid non-negative insured value");return;}
  const details={};
  if(type==="Vehicle"){
-  details.make=$("make").value.trim(); details.model=$("model").value.trim(); details.vehicleNo=$("vehicleNo").value.trim();
+  details.make=$("make").value.trim(); details.model=$("model").value.trim(); details.vehicleNo=$("vehicleNo").value.trim().toUpperCase();
   if(!details.make||!details.model||!details.vehicleNo){alert("Enter Vehicle Make, Model and Number");return;}
  }
  if(type==="Medical"){details.memberName=$("memberName").value.trim();details.age=$("age").value;}
@@ -325,7 +339,7 @@ window.showRecords = function(){
  if(!filtered.length){tbody.innerHTML='<tr><td colspan="7">No customer records found.</td></tr>';return;}
  filtered.forEach(x=>{
   const tr=document.createElement("tr");
-  [x.name,x.mobile,x.policy||"-",x.value||"-",x.status||"-",x.staff||"-"].forEach(value=>{
+  [x.name,x.mobile,x.policy||"-",formatPrice(x.value)||"-",x.status||"-",x.staff||"-"].forEach(value=>{
    const td=document.createElement("td");td.textContent=value;tr.appendChild(td);
   });
   const action=document.createElement("td");
@@ -359,9 +373,10 @@ window.editRecord = function(id){
  $("customerForm").classList.add("hidden");$("policyForm").classList.remove("hidden");
  $("customerInfo").textContent="Customer: "+record.name+" | Mobile: "+record.mobile;
  $("policyType").value=record.policy||"";showPolicyFields();
- $("value").value=record.value||"";$("leaseType").value=record.lease||"";
+ $("value").value=formatPrice(record.value??"");$("leaseType").value=record.lease||"";
  const d=record.details||{};
  ["make","model","vehicleNo","memberName","age","propertyType","propertyAddress","shopName","shopAddress"].forEach(id=>$(id).value=d[id]||"");
+ uppercaseVehicle($("vehicleNo"));
 };
 
 window.downloadExcel = function(){
