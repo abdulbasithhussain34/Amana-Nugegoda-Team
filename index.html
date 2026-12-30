@@ -52,13 +52,13 @@ small{color:#666}
 <div class="container">
  <div class="card" id="login">
   <h3>Staff Login</h3>
-  <label>Staff Email</label>
-  <input id="username" type="email" autocomplete="username" placeholder="Enter your email address">
+  <label for="username">Staff Username</label>
+  <input id="username" type="text" autocapitalize="none" spellcheck="false" autocomplete="username" placeholder="Enter your username">
   <label>Password</label>
   <input id="password" type="password" autocomplete="current-password" placeholder="Enter your password">
   <button id="loginBtn" onclick="loginUser()">Login</button>
   <div id="loginMessage" aria-live="polite"></div>
-  <small>Use the email and password given to you by the team administrator.</small>
+  <small>Use the username and password given by your administrator. Existing staff may also enter their full email address.</small>
  </div>
 
  <div id="main" class="hidden">
@@ -167,16 +167,25 @@ function message(target, text, type="notice"){
 }
 $("connectionStatus").textContent = "Firebase app ready";
 
+function loginIdentifier(value){
+ const entered=value.trim();
+ if(entered.includes("@")) return entered;
+ const username=entered.toLowerCase();
+ if(!/^[a-z0-9][a-z0-9_-]{0,31}$/.test(username)) return "";
+ return username+"@amana-29646.example.com";
+}
+
 window.loginUser = async function(){
- const email = $("username").value.trim();
+ const email = loginIdentifier($("username").value);
  const password = $("password").value;
- if(!email || !password){ message("loginMessage","Enter your email and password.","error"); return; }
+ if(!email || !password){ message("loginMessage","Enter a valid username (letters, numbers, underscores or hyphens) or your existing email, and your password.","error"); return; }
  $("loginBtn").disabled = true;
  try {
   await signInWithEmailAndPassword(auth, email, password);
+  $("password").value = "";
   $("loginMessage").innerHTML = "";
  } catch(error) {
-  message("loginMessage", "Login failed. Check your email and password, or ask the administrator to create your account. (" + error.code + ")", "error");
+  message("loginMessage", "Login failed. Check your username and password, or ask the administrator to create and approve your account. (" + error.code + ")", "error");
  } finally { $("loginBtn").disabled = false; }
 };
 
