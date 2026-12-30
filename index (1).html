@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#075c42">
+<title>Amana Takaful – Team Nugegoda</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:Arial,sans-serif;background:#f1f5f3;color:#222}
+header{background:#075c42;color:white;padding:18px 16px;text-align:center}
+header img{width:112px;height:112px;object-fit:contain;border-radius:16px;background:#fff;padding:4px}
+header h2{margin:10px 0 4px;font-size:22px}
+header p{margin:0;color:#e2f4e9}
+.container{max-width:1000px;margin:22px auto;padding:12px}
+.card{background:white;padding:20px;border-radius:12px;box-shadow:0 3px 12px #0001;margin-bottom:18px}
+h3{color:#075c42;margin-top:0}
+input,select{width:100%;padding:13px;margin:8px 0 15px;border:1px solid #ccc;border-radius:7px;font-size:15px;background:white}
+label{font-weight:bold;font-size:14px}
+button{background:#08734e;color:white;border:0;padding:12px 17px;border-radius:7px;cursor:pointer;margin:5px 3px;font-size:14px}
+button:hover{background:#054c36}
+.secondary{background:#555}.danger{background:#b52c2c}
+.hidden{display:none!important}
+.notice{padding:12px;border-radius:7px;margin:10px 0;background:#fff3cd}
+.success{background:#d8f3e5}
+.error{background:#f8d7da;color:#842029}
+.table-wrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;min-width:650px}
+td,th{padding:10px;border-bottom:1px solid #ddd;text-align:left;font-size:13px}
+small{color:#666}
+.detail-box{background:#f4f8f6;padding:12px;border-radius:7px;margin:10px 0}
+.topline{display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:space-between}
+.status{font-size:13px;color:#eafff2}
+@media(max-width:600px){.card{padding:15px}.topline{align-items:flex-start}header img{width:90px;height:90px}}
+</style>
+</head>
+<body>
+<header>
+ <img src="logo.webp" alt="Amana Takaful Team Nugegoda logo">
+ <h2>AMANA NUGEGODA TEAM</h2>
+ <p>Customer &amp; Sales Tracking System</p>
+ <div class="status" id="connectionStatus">Connecting…</div>
+</header>
+<div class="container">
+ <div class="card" id="login">
+  <h3>Staff Login</h3>
+  <label>Staff Email</label>
+  <input id="username" type="email" autocomplete="username" placeholder="Enter your email address">
+  <label>Password</label>
+  <input id="password" type="password" autocomplete="current-password" placeholder="Enter your password">
+  <button id="loginBtn" onclick="loginUser()">Login</button>
+  <div id="loginMessage" aria-live="polite"></div>
+  <small>Use the email and password given to you by the team administrator.</small>
+ </div>
+
+ <div id="main" class="hidden">
+  <div class="card">
+   <div class="topline">
+    <h3>Welcome, <span id="staff"></span></h3>
+    <div>
+     <button class="secondary" onclick="logout()">Logout</button>
+     <button onclick="downloadExcel()">Download CSV / Excel</button>
+    </div>
+   </div>
+   <div id="appMessage" aria-live="polite"></div>
+  </div>
+
+  <div class="card" id="customerForm">
+   <h3>1. Customer Registration</h3>
+   <label>Customer Name</label><input id="customerName" placeholder="Enter customer name">
+   <label>Mobile Number</label><input id="mobile" type="tel" placeholder="Enter mobile number">
+   <button onclick="registerCustomer()">Submit Customer</button>
+   <div id="message"></div>
+  </div>
+
+  <div class="card hidden" id="policyForm">
+   <h3>2. Customer Policy Details</h3>
+   <div class="detail-box" id="customerInfo"></div>
+   <label>Policy Type</label>
+   <select id="policyType" onchange="showPolicyFields()">
+    <option value="">Select Policy Type</option><option value="Vehicle">Vehicle</option><option value="Medical">Medical</option><option value="Property">Property</option><option value="Shop">Shop</option>
+   </select>
+   <div id="vehicleFields" class="hidden">
+    <h3>Vehicle Details</h3>
+    <label>Vehicle Make</label><input id="make" placeholder="Ex: Toyota">
+    <label>Vehicle Model</label><input id="model" placeholder="Ex: Aqua">
+    <label>Vehicle Number</label><input id="vehicleNo" placeholder="Ex: WP CAA-1234">
+   </div>
+   <div id="medicalFields" class="hidden">
+    <h3>Medical Details</h3>
+    <label>Member Name</label><input id="memberName" placeholder="Member Name">
+    <label>Age</label><input id="age" type="number" min="0" placeholder="Age">
+   </div>
+   <div id="propertyFields" class="hidden">
+    <h3>Property Details</h3>
+    <label>Property Type</label><input id="propertyType" placeholder="House / Building / Land">
+    <label>Property Address</label><input id="propertyAddress" placeholder="Property Address">
+   </div>
+   <div id="shopFields" class="hidden">
+    <h3>Shop Details</h3>
+    <label>Shop Name</label><input id="shopName" placeholder="Shop Name">
+    <label>Shop Address</label><input id="shopAddress" placeholder="Shop Address">
+   </div>
+   <label>Sum Insured / Value (LKR)</label><input id="value" type="number" min="0" placeholder="Enter value">
+   <label>Lease Type</label>
+   <select id="leaseType"><option value="">Select Lease Type</option><option>Leasing</option><option>Bank</option><option>Cash</option><option>Other</option></select>
+   <button onclick="savePolicy()">Save Details</button><button class="secondary" onclick="cancelPolicy()">Back</button>
+  </div>
+
+  <div class="card">
+   <h3>3. Customer Records</h3>
+   <input id="search" placeholder="Search customer name or mobile..." oninput="showRecords()">
+   <div class="table-wrap"><table>
+    <thead><tr><th>Name</th><th>Mobile</th><th>Policy</th><th>Value (LKR)</th><th>Status</th><th>Staff</th><th>Action</th></tr></thead>
+    <tbody id="records"><tr><td colspan="7">Loading records…</td></tr></tbody>
+   </table></div>
+  </div>
+ </div>
+</div>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
+import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+import { getFirestore, collection, addDoc, updateDoc, doc, onSnapshot, query, orderBy, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+
+const firebaseConfig = {
+ apiKey: "AIzaSyD6qKWduXlz8KEu7zlcsqqL_PIulOxwjg4",
+ authDomain: "amana-29646.firebaseapp.com",
+ projectId: "amana-29646",
+ storageBucket: "amana-29646.firebasestorage.app",
+ messagingSenderId: "429889894798",
+ appId: "1:429889894798:web:9ed8e5d0a065e45ef20cdf",
+ measurementId: "G-DL7F762RR2"
+};
+
+const app = initializeApp(firebaseConfig);
+const auth = getAuth(app);
+const db = getFirestore(app);
+const customersRef = collection(db, "customers");
+let currentUser = "";
+let selectedId = null;
+let data = [];
+let unsubscribeRecords = null;
+
+const $ = id => document.getElementById(id);
+
+
+function message(target, text, type="notice"){
+ $(target).innerHTML = "";
+ const box = document.createElement("div");
+ box.className = `notice ${type}`;
+ box.textContent = text;
+ $(target).appendChild(box);
+}
+$("connectionStatus").textContent = "Firebase app ready";
+
+window.loginUser = async function(){
+ const email = $("username").value.trim();
+ const password = $("password").value;
+ if(!email || !password){ message("loginMessage","Enter your email and password.","error"); return; }
+ $("loginBtn").disabled = true;
+ try {
+  await signInWithEmailAndPassword(auth, email, password);
+  $("loginMessage").innerHTML = "";
+ } catch(error) {
+  message("loginMessage", "Login failed. Check your email and password, or ask the administrator to create your account. (" + error.code + ")", "error");
+ } finally { $("loginBtn").disabled = false; }
+};
+
+window.logout = async function(){
+ try { await signOut(auth); } catch(e) { message("appMessage","Could not log out: "+e.message,"error"); }
+};
+
+onAuthStateChanged(auth, user => {
+ if(user){
+  currentUser = (user.email || "").split("@")[0];
+  $("staff").textContent = currentUser;
+  $("login").classList.add("hidden");
+  $("main").classList.remove("hidden");
+  $("connectionStatus").textContent = "Signed in • Shared Firebase database";
+  startRecordsListener();
+ } else {
+  currentUser = "";
+  if(unsubscribeRecords){ unsubscribeRecords(); unsubscribeRecords = null; }
+  data = [];
+  $("records").innerHTML = "";
+  $("main").classList.add("hidden");
+  $("login").classList.remove("hidden");
+  $("connectionStatus").textContent = "Not signed in";
+ }
+});
+
+function startRecordsListener(){
+ if(unsubscribeRecords) unsubscribeRecords();
+ const q = query(customersRef, orderBy("createdAt","desc"));
+ unsubscribeRecords = onSnapshot(q, snapshot => {
+  data = snapshot.docs.map(d => ({ id:d.id, ...d.data() }));
+  showRecords();
+  $("connectionStatus").textContent = "Online • Shared records synced";
+ }, error => {
+  message("appMessage","Could not load customer records. Check Firestore rules: "+error.message,"error");
+  $("connectionStatus").textContent = "Database access error";
+ });
+}
+
+window.registerCustomer = async function(){
+ const name = $("customerName").value.trim();
+ const mobile = $("mobile").value.trim();
+ if(!name || !mobile){ alert("Enter customer name and mobile number"); return; }
+ const duplicate = data.find(x => (x.name||"").toLowerCase()===name.toLowerCase() && x.mobile===mobile);
+ if(duplicate){ alert("DUPLICATE CUSTOMER! Customer already registered."); return; }
+ try {
+  const newRecord = {
+   name, mobile, policy:"", value:"", lease:"", details:{},
+   staff:currentUser, date:new Date().toLocaleString(),
+   status:"Customer Registered", createdAt:serverTimestamp()
+  };
+  const ref = await addDoc(customersRef,newRecord);
+  selectedId = ref.id;
+  $("customerForm").classList.add("hidden");
+  $("policyForm").classList.remove("hidden");
+  $("customerInfo").textContent = "Customer: "+name+" | Mobile: "+mobile;
+  $("message").innerHTML = "";
+ } catch(error){ message("message","Could not save customer: "+error.message,"error"); }
+};
+
+window.showPolicyFields = function(){
+ const type = $("policyType").value;
+ ["vehicleFields","medicalFields","propertyFields","shopFields"].forEach(id=>$(id).classList.add("hidden"));
+ const fields = {Vehicle:"vehicleFields",Medical:"medicalFields",Property:"propertyFields",Shop:"shopFields"};
+ if(fields[type]) $(fields[type]).classList.remove("hidden");
+};
+
+window.savePolicy = async function(){
+ const type=$("policyType").value, value=$("value").value, lease=$("leaseType").value;
+ if(!type || value==="" || !lease){ alert("Complete all required details"); return; }
+ const details={};
+ if(type==="Vehicle"){
+  details.make=$("make").value.trim(); details.model=$("model").value.trim(); details.vehicleNo=$("vehicleNo").value.trim();
+  if(!details.make||!details.model||!details.vehicleNo){alert("Enter Vehicle Make, Model and Number");return;}
+ }
+ if(type==="Medical"){details.memberName=$("memberName").value.trim();details.age=$("age").value;}
+ if(type==="Property"){details.propertyType=$("propertyType").value.trim();details.propertyAddress=$("propertyAddress").value.trim();}
+ if(type==="Shop"){details.shopName=$("shopName").value.trim();details.shopAddress=$("shopAddress").value.trim();}
+ if(!selectedId)return;
+ try{
+  const record=data.find(x=>x.id===selectedId);
+  await updateDoc(doc(db,"customers",selectedId),{
+   policy:type,value,lease,details,status:"Completed",
+   updatedBy:currentUser,updatedDate:new Date().toLocaleString(),
+   updatedAt:serverTimestamp()
+  });
+  alert("Details saved successfully!");
+  $("policyForm").classList.add("hidden"); $("customerForm").classList.remove("hidden");
+  clearForm(); selectedId=null;
+ }catch(error){alert("Could not save policy details: "+error.message);}
+};
+
+window.clearForm = function(){
+ ["customerName","mobile","policyType","value","leaseType","make","model","vehicleNo","memberName","age","propertyType","propertyAddress","shopName","shopAddress"].forEach(id=>$(id).value="");
+ showPolicyFields();
+};
+window.cancelPolicy = function(){
+ $("policyForm").classList.add("hidden"); $("customerForm").classList.remove("hidden");
+ // Keep the registered customer in the database, as in the original workflow.
+ clearForm(); selectedId=null;
+};
+
+window.showRecords = function(){
+ const search=($("search").value||"").toLowerCase();
+ const tbody=$("records"); tbody.innerHTML="";
+ const filtered=data.filter(x=>(x.name||"").toLowerCase().includes(search)||(x.mobile||"").includes(search));
+ if(!filtered.length){tbody.innerHTML='<tr><td colspan="7">No customer records found.</td></tr>';return;}
+ filtered.forEach(x=>{
+  const tr=document.createElement("tr");
+  [x.name,x.mobile,x.policy||"-",x.value||"-",x.status||"-",x.staff||"-"].forEach(value=>{
+   const td=document.createElement("td");td.textContent=value;tr.appendChild(td);
+  });
+  const action=document.createElement("td");
+  const edit=document.createElement("button");edit.textContent="Edit";edit.onclick=()=>editRecord(x.id);
+  action.appendChild(edit);tr.appendChild(action);tbody.appendChild(tr);
+ });
+};
+
+window.editRecord = function(id){
+ const record=data.find(x=>x.id===id);if(!record)return;
+ selectedId=id;
+ $("customerForm").classList.add("hidden");$("policyForm").classList.remove("hidden");
+ $("customerInfo").textContent="Customer: "+record.name+" | Mobile: "+record.mobile;
+ $("policyType").value=record.policy||"";showPolicyFields();
+ $("value").value=record.value||"";$("leaseType").value=record.lease||"";
+ const d=record.details||{};
+ ["make","model","vehicleNo","memberName","age","propertyType","propertyAddress","shopName","shopAddress"].forEach(id=>$(id).value=d[id]||"");
+};
+
+window.downloadExcel = function(){
+ if(!data.length){alert("No records available");return;}
+ const headers=["Customer Name","Mobile","Policy Type","Sum Insured","Lease Type","Vehicle Make","Vehicle Model","Vehicle Number","Medical Member","Age","Property Type","Property Address","Shop Name","Shop Address","Staff Username","Registration Date","Status","Updated By","Updated Date"];
+ const rows=data.map(x=>{const d=x.details||{};return [x.name,x.mobile,x.policy,x.value,x.lease,d.make||"",d.model||"",d.vehicleNo||"",d.memberName||"",d.age||"",d.propertyType||"",d.propertyAddress||"",d.shopName||"",d.shopAddress||"",x.staff,x.date,x.status,x.updatedBy||"",x.updatedDate||""];});
+ const csv=[headers,...rows].map(row=>row.map(v=>'"'+String(v??"").replace(/"/g,'""')+'"').join(",")).join("\r\n");
+ const blob=new Blob(["\uFEFF"+csv],{type:"text/csv;charset=utf-8;"});
+ const link=document.createElement("a");link.href=URL.createObjectURL(blob);link.download="Amana_Nugegoda_Customers.csv";link.click();URL.revokeObjectURL(link.href);
+};
+
+$("password").addEventListener("keydown",e=>{if(e.key==="Enter")window.loginUser();});
+</script>
+</body>
+</html>
