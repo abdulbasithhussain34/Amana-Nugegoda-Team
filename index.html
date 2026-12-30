@@ -32,6 +32,13 @@ small{color:#666}
 .topline{display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:space-between}
 .status{font-size:13px;color:#eafff2}
 @media(max-width:600px){.card{padding:15px}.topline{align-items:flex-start}header img{width:90px;height:90px}}
+.stats-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:16px}
+.stat{background:#f1f7f4;border:1px solid #d7e9df;border-radius:10px;padding:12px;min-width:0}
+.stat-label{font-size:12px;line-height:1.4;font-weight:600;color:#395b4e}
+.stat-number{font-size:30px;font-weight:bold;color:#075c42;margin-top:4px;font-variant-numeric:tabular-nums}
+.stat.pending .stat-number{color:#9a5900}
+.stats-note{font-size:12px;color:#666;margin-top:8px;min-height:16px}
+@media(max-width:700px){.stats-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>
 <link rel="manifest" href="./manifest.json">
 <link rel="apple-touch-icon" href="./icon-192.png">
@@ -64,6 +71,13 @@ small{color:#666}
      <button onclick="downloadExcel()">Download CSV / Excel</button>
     </div>
    </div>
+   <div class="stats-grid" aria-label="Dashboard totals" aria-live="polite">
+    <div class="stat"><div class="stat-label">Approved staff</div><div class="stat-number" id="staffCount">—</div></div>
+    <div class="stat"><div class="stat-label">Total customers</div><div class="stat-number" id="customerCount">—</div></div>
+    <div class="stat"><div class="stat-label">Completed policies</div><div class="stat-number" id="completedCount">—</div></div>
+    <div class="stat pending"><div class="stat-label">Pending policies</div><div class="stat-number" id="pendingCount">—</div></div>
+   </div>
+   <div class="stats-note" id="staffCountNote" role="status"></div>
    <div id="appMessage" aria-live="polite"></div>
   </div>
 
@@ -123,7 +137,7 @@ small{color:#666}
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
 import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
-import { getFirestore, collection, addDoc, updateDoc, deleteDoc, doc, onSnapshot, query, orderBy, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+import { getFirestore, collection, addDoc, updateDoc, deleteDoc, doc, onSnapshot, query, where, orderBy, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 
 const firebaseConfig = {
  apiKey: "AIzaSyD6qKWduXlz8KEu7zlcsqqL_PIulOxwjg4",
@@ -143,6 +157,7 @@ let currentUser = "";
 let selectedId = null;
 let data = [];
 let unsubscribeRecords = null;
+let unsubscribeStaff = null;
 
 const $ = id => document.getElementById(id);
 
@@ -181,10 +196,13 @@ onAuthStateChanged(auth, user => {
   $("main").classList.remove("hidden");
   $("connectionStatus").textContent = "Signed in • Shared Firebase database";
   startRecordsListener();
+  startStaffListener();
  } else {
   currentUser = "";
   if(unsubscribeRecords){ unsubscribeRecords(); unsubscribeRecords = null; }
+  if(unsubscribeStaff){ unsubscribeStaff(); unsubscribeStaff = null; }
   data = [];
+  resetCounts();
   $("records").innerHTML = "";
   $("main").classList.add("hidden");
   $("login").classList.remove("hidden");
@@ -192,14 +210,46 @@ onAuthStateChanged(auth, user => {
  }
 });
 
+function resetCounts(){
+ ["staffCount","customerCount","completedCount","pendingCount"].forEach(id=>$(id).textContent="—");
+ $("staffCountNote").textContent="";
+}
+function updateCustomerCounts(records){
+ const completed=records.filter(record=>record.status==="Completed").length;
+ $("customerCount").textContent=records.length;
+ $("completedCount").textContent=completed;
+ $("pendingCount").textContent=records.length-completed;
+}
+function startStaffListener(){
+ if(unsubscribeStaff) unsubscribeStaff();
+ $("staffCount").textContent="—";
+ $("staffCountNote").textContent="Loading approved staff count…";
+ const activeStaff=query(collection(db,"staff"),where("active","==",true));
+ unsubscribeStaff=onSnapshot(activeStaff,{includeMetadataChanges:true},snapshot=>{
+  if(snapshot.metadata.fromCache){
+   $("staffCountNote").textContent="Staff count awaiting server connection.";
+   return;
+  }
+  $("staffCount").textContent=snapshot.size;
+  $("staffCountNote").textContent="";
+ },error=>{
+  $("staffCount").textContent="—";
+  $("staffCountNote").textContent="Staff count unavailable. Ask the administrator to check Firestore rules.";
+  console.error("Staff count:",error.code);
+ });
+}
 function startRecordsListener(){
  if(unsubscribeRecords) unsubscribeRecords();
  const q = query(customersRef, orderBy("createdAt","desc"));
  unsubscribeRecords = onSnapshot(q, snapshot => {
   data = snapshot.docs.map(d => ({ id:d.id, ...d.data() }));
   showRecords();
+  updateCustomerCounts(data);
   $("connectionStatus").textContent = "Online • Shared records synced";
  }, error => {
+  data=[];
+  showRecords();
+  ["customerCount","completedCount","pendingCount"].forEach(id=>$(id).textContent="—");
   message("appMessage","Could not load customer records. Check Firestore rules: "+error.message,"error");
   $("connectionStatus").textContent = "Database access error";
  });
